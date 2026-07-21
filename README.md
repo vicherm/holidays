@@ -31,9 +31,11 @@ mvn spring-boot:run
 
 ## Configuration
 
-Default data directory is `C:/GDC/OBH/dovolene`. Override with environment variables:
+Configuration is stored in `src/main/resources/application.yml`:
 
-- `HOLIDAYS_SOURCE_DIR`
-- `HOLIDAYS_FORECAST_FILE_NAME`
-- `HOLIDAYS_RUNNER_ENABLED`
+- `holidays.source-dir`
+- `holidays.forecast-file-name`
+- `holidays.forecast-only-visible-sheets`
+- `holidays.forecast-supervisor-name`
+- `holidays.runner.enabled`
 

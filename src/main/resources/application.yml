@@ -1,8 +1,10 @@
 holidays:
   runner:
-    enabled: ${HOLIDAYS_RUNNER_ENABLED:true}
-  source-dir: ${HOLIDAYS_SOURCE_DIR:C:/GDC/OBH/dovolene}
-  forecast-file-name: ${HOLIDAYS_FORECAST_FILE_NAME:Utilization Planning Tool FY26.xlsx}
+    enabled: true
+  source-dir: C:/GDC/OBH/dovolene
+  forecast-file-name: Utilization Planning Tool FY26.xlsx
+  forecast-only-visible-sheets: true
+  forecast-supervisor-name: Vicher
 
 spring:
   main:

@@ -30,12 +30,13 @@ Build a Java Spring Boot application that reconciles the number of holiday days 
 - Logical source name: `Forecast`
 - Parsing rules:
   - read only sheets named like `P11-W2`
+  - optional: process only visible sheets (hidden/very hidden tabs ignored when enabled)
   - one sheet represents one week
   - resolve ISO week from `Week Start Date Current Period`
   - use header row in the `20-23` area and read data rows below it
   - employee data come from column `Member`
-  - holiday hours come from column `Paid w/o Premium Hours`
-  - include only rows where `Member's Supervisor` contains `Vicher`
+  - holiday hours come from column `Non-Worked Hours`
+  - include only rows where `Member's Supervisor` contains configured value from `holidays.forecast-supervisor-name` (default `Vicher`)
   - convert holiday hours to holiday days using `8 hours = 1 day`
 
 ## Reconciliation Unit
@@ -86,8 +87,12 @@ Core components:
 
 ## Configuration (initial)
 
+Runtime settings are configured in `src/main/resources/application.yml`.
+
 - `holidays.source-dir` (default: `C:/GDC/OBH/dovolene`)
 - `holidays.forecast-file-name` (default: `Utilization Planning Tool FY26.xlsx`)
+- `holidays.forecast-only-visible-sheets` (default: `false`)
+- `holidays.forecast-supervisor-name` (default: `Vicher`)
 
 ## Scope for next implementation step
 

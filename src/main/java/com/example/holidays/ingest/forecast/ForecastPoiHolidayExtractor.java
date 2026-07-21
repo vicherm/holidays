@@ -26,6 +26,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -46,6 +47,12 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
 
     private final DataFormatter dataFormatter = new DataFormatter(Locale.ROOT);
 
+    @Value("${holidays.forecast-only-visible-sheets:false}")
+    private boolean forecastOnlyVisibleSheets;
+
+    @Value("${holidays.forecast-supervisor-name:Vicher}")
+    private String forecastSupervisorName = "Vicher";
+
     @Override
     public List<HolidayWeekRecord> extract(Path forecastWorkbook) throws IOException {
         Map<HolidayWeekKey, BigDecimal> totals = new HashMap<>();
@@ -53,6 +60,9 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
         try (var inputStream = Files.newInputStream(forecastWorkbook);
              Workbook workbook = WorkbookFactory.create(inputStream)) {
             for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+                if (forecastOnlyVisibleSheets && (workbook.isSheetHidden(i) || workbook.isSheetVeryHidden(i))) {
+                    continue;
+                }
                 Sheet sheet = workbook.getSheetAt(i);
                 if (!WEEK_SHEET_PATTERN.matcher(sheet.getSheetName()).matches()) {
                     continue;
@@ -88,7 +98,7 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
 
         Integer memberColumn = findColumnIndex(headerRow, "Member");
         Integer supervisorColumn = findColumnIndex(headerRow, "Member's Supervisor");
-        Integer holidayHoursColumn = findColumnIndex(headerRow, "Paid w/o Premium Hours");
+        Integer holidayHoursColumn = findColumnIndex(headerRow, "Non-Worked Hours");
         if (memberColumn == null || supervisorColumn == null || holidayHoursColumn == null) {
             log.warn("Skipping Forecast sheet {} because required columns are missing", sheet.getSheetName());
             return;
@@ -112,7 +122,7 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
             }
 
             String supervisor = getText(row.getCell(supervisorColumn));
-            if (!supervisor.toLowerCase(Locale.ROOT).contains("vicher")) {
+            if (!matchesConfiguredSupervisor(supervisor)) {
                 continue;
             }
 
@@ -140,7 +150,7 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
             }
             boolean hasMember = findColumnIndex(row, "Member") != null;
             boolean hasSupervisor = findColumnIndex(row, "Member's Supervisor") != null;
-            boolean hasHours = findColumnIndex(row, "Paid w/o Premium Hours") != null;
+            boolean hasHours = findColumnIndex(row, "Non-Worked Hours") != null;
             if (hasMember && hasSupervisor && hasHours) {
                 return rowIndex;
             }
@@ -225,7 +235,28 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
         if (cell == null) {
             return "";
         }
-        return dataFormatter.formatCellValue(cell).replaceAll("\\s+", " ").trim();
+
+        if (cell.getCellType() == org.apache.poi.ss.usermodel.CellType.FORMULA) {
+            return switch (cell.getCachedFormulaResultType()) {
+                case STRING -> normalizeText(cell.getStringCellValue());
+                case NUMERIC -> normalizeText(dataFormatter.formatRawCellContents(
+                        cell.getNumericCellValue(),
+                        cell.getCellStyle().getDataFormat(),
+                        cell.getCellStyle().getDataFormatString()
+                ));
+                case BOOLEAN -> Boolean.toString(cell.getBooleanCellValue());
+                default -> "";
+            };
+        }
+
+        return normalizeText(dataFormatter.formatCellValue(cell));
+    }
+
+    private String normalizeText(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.replaceAll("\\s+", " ").trim();
     }
 
     private BigDecimal getNumeric(Cell cell) {
@@ -258,7 +289,16 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
         String normalized = member.trim().toUpperCase(Locale.ROOT);
         return normalized.equals("TOTAL") || normalized.equals("DELTA") || normalized.equals("GRAND TOTAL");
     }
+
+    private boolean matchesConfiguredSupervisor(String supervisorCellValue) {
+        String filter = normalizeText(forecastSupervisorName).toLowerCase(Locale.ROOT);
+        if (filter.isBlank()) {
+            return true;
+        }
+        return normalizeText(supervisorCellValue).toLowerCase(Locale.ROOT).contains(filter);
+    }
 }
+
 
 
 
