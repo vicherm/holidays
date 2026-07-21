@@ -26,8 +26,17 @@ Build a Java Spring Boot application that reconciles the number of holiday days 
 ### 2) Forecast (comparison source)
 
 - Input: one Excel file in the same directory (`C:\GDC\OBH\dovolene`)
+- File name: `Utilization Planning Tool FY26.xlsx`
 - Logical source name: `Forecast`
-- Parsing layout to be finalized once sample file structure is confirmed
+- Parsing rules:
+  - read only sheets named like `P11-W2`
+  - one sheet represents one week
+  - resolve ISO week from `Week Start Date Current Period`
+  - use header row in the `20-23` area and read data rows below it
+  - employee data come from column `Member`
+  - holiday hours come from column `Paid w/o Premium Hours`
+  - include only rows where `Member's Supervisor` contains `Vicher`
+  - convert holiday hours to holiday days using `8 hours = 1 day`
 
 ## Reconciliation Unit
 
@@ -78,18 +87,18 @@ Core components:
 ## Configuration (initial)
 
 - `holidays.source-dir` (default: `C:/GDC/OBH/dovolene`)
-- `holidays.forecast-file-name` (default: `Forecast.xls`)
+- `holidays.forecast-file-name` (default: `Utilization Planning Tool FY26.xlsx`)
 
 ## Scope for next implementation step
 
-1. Implement Forecast worksheet parser for its concrete layout.
-2. Generate reconciliation output report (CSV/JSON).
-3. Add end-to-end run that writes a report file and run metadata.
-4. Expand tests with real HRCS/Forecast fixture workbooks and edge cases around year-boundary ISO weeks.
+1. Generate reconciliation output report (CSV/JSON).
+2. Add end-to-end run that writes a report file and run metadata.
+3. Expand tests with real HRCS/Forecast fixture workbooks and edge cases around year-boundary ISO weeks.
+4. Decide whether reconciliation should use employee id only or employee id + normalized employee name.
 
 ## Current assumptions to validate with production files
 
 1. HRCS HTML files contain one table with day columns and an `Employee ID` column.
 2. HRCS approved holiday marker is represented as `AAB 08.00` (with optional internal newlines/spaces in HTML text).
-3. Forecast workbook file name and tabular layout are still pending confirmation.
+3. Forecast reconciliation currently uses employee id extracted from the trailing token in `Member`.
 
