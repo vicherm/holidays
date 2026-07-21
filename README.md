@@ -14,7 +14,7 @@ This is an initial project skeleton with:
 - HRCS parser implementation for `AAB 08.00` weekday counting by ISO week
 - Forecast parser implementation for weekly `P*-W*` sheets filtered to supervisor `Vicher`
 - console ASCII table preview with one row per employee and one column per ISO week
-- XLSX reconciliation report with two columns per week (Forecast, HRCS)
+- XLSX reconciliation report with employee name column, visible Forecast weeks, a top Monday-date row per ISO week, and red mismatch highlighting
 - reconciliation service with status classification
 - Spring Boot runner wired for future source parser integration
 

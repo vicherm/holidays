@@ -1,6 +1,8 @@
 package com.example.holidays.ingest.forecast;
 
 import com.example.holidays.domain.HolidayWeekRecord;
+import com.example.holidays.domain.EmployeeInfo;
+import com.example.holidays.domain.IsoWeek;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -20,7 +22,12 @@ public class StubForecastHolidayExtractor implements ForecastHolidayExtractor {
     }
 
     @Override
-    public List<String> extractEmployeeOrder(Path forecastWorkbook) throws IOException {
+    public List<EmployeeInfo> extractEmployeeInfos(Path forecastWorkbook) throws IOException {
+        return List.of();
+    }
+
+    @Override
+    public List<IsoWeek> extractWeekOrder(Path forecastWorkbook) throws IOException {
         return List.of();
     }
 }

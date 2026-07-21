@@ -1,6 +1,7 @@
 package com.example.holidays.ingest.hrcs;
 
 import com.example.holidays.domain.HolidayWeekKey;
+import com.example.holidays.domain.EmployeeInfo;
 import com.example.holidays.domain.HolidayWeekRecord;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -53,6 +54,21 @@ public class HrcsHtmlHolidayExtractor implements HrcsHolidayExtractor {
                         .thenComparingInt(e -> e.getKey().isoWeek()))
                 .map(e -> new HolidayWeekRecord(e.getKey(), java.math.BigDecimal.valueOf(e.getValue()), HRCS_SOURCE_NAME))
                 .toList();
+    }
+
+    @Override
+    public List<EmployeeInfo> extractEmployeeInfos(List<Path> hrcsWorkbooks) throws IOException {
+        Map<String, EmployeeInfo> byId = new java.util.LinkedHashMap<>();
+
+        for (Path htmlPath : hrcsWorkbooks) {
+            YearMonth fileMonth = parseYearMonthFromFileName(htmlPath.getFileName().toString()).orElse(null);
+            if (fileMonth == null) {
+                continue;
+            }
+            collectEmployeeInfos(htmlPath, fileMonth, byId);
+        }
+
+        return List.copyOf(byId.values());
     }
 
     private void extractHtmlTable(Path htmlPath, YearMonth fileMonth, Map<HolidayWeekKey, Integer> dayTotals) throws IOException {
@@ -122,9 +138,54 @@ public class HrcsHtmlHolidayExtractor implements HrcsHolidayExtractor {
         }
     }
 
+    private void collectEmployeeInfos(Path htmlPath, YearMonth fileMonth, Map<String, EmployeeInfo> byId) throws IOException {
+        Document document;
+        try {
+            document = Jsoup.parse(htmlPath.toFile(), "UTF-8");
+        } catch (IOException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IOException("Failed to parse HRCS HTML file: " + htmlPath, ex);
+        }
+
+        Element table = document.selectFirst("table");
+        if (table == null) {
+            return;
+        }
+
+        Element headerRow = table.selectFirst("tr");
+        if (headerRow == null) {
+            return;
+        }
+
+        HeaderLayout layout = parseHeaderLayout(headerRow, fileMonth);
+        if (layout.employeeIdColumn() < 0 || layout.dateByColumn().isEmpty()) {
+            return;
+        }
+
+        Elements rows = table.select("tr");
+        for (int rowIdx = 1; rowIdx < rows.size(); rowIdx++) {
+            Element row = rows.get(rowIdx);
+            Elements cells = row.select("td");
+            if (cells.isEmpty() || layout.employeeIdColumn() >= cells.size()) {
+                continue;
+            }
+
+            String employeeId = normalizeSpace(cells.get(layout.employeeIdColumn()).text());
+            if (employeeId.isBlank() || byId.containsKey(employeeId)) {
+                continue;
+            }
+
+            String employeeName = extractEmployeeName(cells, layout);
+            byId.put(employeeId, new EmployeeInfo(employeeId, employeeName));
+        }
+    }
+
     private HeaderLayout parseHeaderLayout(Element headerRow, YearMonth fileMonth) {
         Elements headers = headerRow.select("th,td");
         int employeeIdColumn = -1;
+        int lastNameColumn = -1;
+        int firstNameColumn = -1;
         Map<Integer, LocalDate> dateByColumn = new HashMap<>();
 
         for (int col = 0; col < headers.size(); col++) {
@@ -133,6 +194,12 @@ public class HrcsHtmlHolidayExtractor implements HrcsHolidayExtractor {
 
             if (employeeIdColumn < 0 && normalized.contains("employee") && normalized.contains("id")) {
                 employeeIdColumn = col;
+            }
+            if (lastNameColumn < 0 && normalized.contains("last") && normalized.contains("name")) {
+                lastNameColumn = col;
+            }
+            if (firstNameColumn < 0 && normalized.contains("first") && normalized.contains("name")) {
+                firstNameColumn = col;
             }
 
             Matcher dayMatcher = DAY_PATTERN.matcher(headerText);
@@ -147,7 +214,7 @@ public class HrcsHtmlHolidayExtractor implements HrcsHolidayExtractor {
             }
         }
 
-        return new HeaderLayout(employeeIdColumn, dateByColumn);
+        return new HeaderLayout(employeeIdColumn, lastNameColumn, firstNameColumn, dateByColumn);
     }
 
     private boolean isWeekend(LocalDate date) {
@@ -175,7 +242,22 @@ public class HrcsHtmlHolidayExtractor implements HrcsHolidayExtractor {
         return value.replaceAll("\\s+", " ").trim();
     }
 
-    private record HeaderLayout(int employeeIdColumn, Map<Integer, LocalDate> dateByColumn) {
+    private String extractEmployeeName(Elements cells, HeaderLayout layout) {
+        if (layout.lastNameColumn() >= 0 && layout.firstNameColumn() >= 0
+                && layout.lastNameColumn() < cells.size() && layout.firstNameColumn() < cells.size()) {
+            String lastName = normalizeSpace(cells.get(layout.lastNameColumn()).text());
+            String firstName = normalizeSpace(cells.get(layout.firstNameColumn()).text());
+            String combined = (lastName + ", " + firstName).replaceAll("^, |, $", "").trim();
+            if (!combined.isBlank()) {
+                return combined;
+            }
+        }
+        return layout.employeeIdColumn() >= 0 && layout.employeeIdColumn() < cells.size()
+                ? normalizeSpace(cells.get(layout.employeeIdColumn()).text())
+                : "";
+    }
+
+    private record HeaderLayout(int employeeIdColumn, int lastNameColumn, int firstNameColumn, Map<Integer, LocalDate> dateByColumn) {
     }
 }
 

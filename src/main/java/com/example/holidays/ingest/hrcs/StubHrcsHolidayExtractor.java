@@ -1,6 +1,7 @@
 package com.example.holidays.ingest.hrcs;
 
 import com.example.holidays.domain.HolidayWeekRecord;
+import com.example.holidays.domain.EmployeeInfo;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -16,6 +17,11 @@ public class StubHrcsHolidayExtractor implements HrcsHolidayExtractor {
     public List<HolidayWeekRecord> extract(List<Path> hrcsWorkbooks) throws IOException {
         // Parser implementation is intentionally deferred until workbook layout is confirmed.
         log.info("HRCS extractor stub invoked for {} workbook(s)", hrcsWorkbooks.size());
+        return List.of();
+    }
+
+    @Override
+    public List<EmployeeInfo> extractEmployeeInfos(List<Path> hrcsWorkbooks) throws IOException {
         return List.of();
     }
 }

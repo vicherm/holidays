@@ -65,10 +65,14 @@ After reading source files, the application prints a simple ASCII preview to the
 The application writes an XLSX reconciliation report with these rules:
 
 - one row per employee
+- employee name column is included before employee id
 - employee order follows Forecast file order exactly
 - employees from Forecast with no holiday stay in the report with zero values
 - employees that exist only in HRCS are appended at the end
+- only ISO weeks from visible Forecast sheets are included as report columns
+- a top header row shows the Monday date for each ISO week
 - for each ISO week, two columns are written: `Forecast` first, `HRCS` second
+- cells are highlighted red where `Forecast` and `HRCS` values differ
 
 ## Reconciliation Outcome
 

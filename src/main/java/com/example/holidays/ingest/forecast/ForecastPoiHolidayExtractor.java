@@ -1,7 +1,9 @@
 package com.example.holidays.ingest.forecast;
 
 import com.example.holidays.domain.HolidayWeekKey;
+import com.example.holidays.domain.EmployeeInfo;
 import com.example.holidays.domain.HolidayWeekRecord;
+import com.example.holidays.domain.IsoWeek;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -13,11 +15,9 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.WeekFields;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -84,8 +84,8 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
     }
 
     @Override
-    public List<String> extractEmployeeOrder(Path forecastWorkbook) throws IOException {
-        Set<String> employeeOrder = new LinkedHashSet<>();
+    public List<EmployeeInfo> extractEmployeeInfos(Path forecastWorkbook) throws IOException {
+        Map<String, EmployeeInfo> employeeOrder = new java.util.LinkedHashMap<>();
 
         try (var inputStream = Files.newInputStream(forecastWorkbook);
              Workbook workbook = WorkbookFactory.create(inputStream)) {
@@ -102,7 +102,35 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
             throw new IOException("Failed to parse Forecast workbook: " + forecastWorkbook, ex);
         }
 
-        return List.copyOf(employeeOrder);
+        return List.copyOf(employeeOrder.values());
+    }
+
+    @Override
+    public List<IsoWeek> extractWeekOrder(Path forecastWorkbook) throws IOException {
+        List<IsoWeek> weekOrder = new java.util.ArrayList<>();
+
+        try (var inputStream = Files.newInputStream(forecastWorkbook);
+             Workbook workbook = WorkbookFactory.create(inputStream)) {
+            for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+                Sheet sheet = workbook.getSheetAt(i);
+                if (!WEEK_SHEET_PATTERN.matcher(sheet.getSheetName()).matches()) {
+                    continue;
+                }
+                if (workbook.isSheetHidden(i) || workbook.isSheetVeryHidden(i)) {
+                    continue;
+                }
+                IsoWeek week = extractWeekFromSheet(sheet);
+                if (week != null && !weekOrder.contains(week)) {
+                    weekOrder.add(week);
+                }
+            }
+        } catch (IOException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IOException("Failed to parse Forecast workbook: " + forecastWorkbook, ex);
+        }
+
+        return List.copyOf(weekOrder);
     }
 
     private boolean shouldProcessSheet(Workbook workbook, int sheetIndex, Sheet sheet) {
@@ -170,7 +198,7 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
         }
     }
 
-    private void parseWeekSheetEmployeeOrder(Sheet sheet, Set<String> employeeOrder) {
+    private void parseWeekSheetEmployeeOrder(Sheet sheet, Map<String, EmployeeInfo> employeeOrder) {
         Integer headerRowIndex = findHeaderRowIndex(sheet);
         if (headerRowIndex == null) {
             return;
@@ -203,8 +231,17 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
                 continue;
             }
 
-            employeeOrder.add(extractEmployeeId(member));
+            String employeeId = extractEmployeeId(member);
+            employeeOrder.putIfAbsent(employeeId, new EmployeeInfo(employeeId, extractEmployeeName(member)));
         }
+    }
+
+    private IsoWeek extractWeekFromSheet(Sheet sheet) {
+        LocalDate weekStartDate = readWeekStartDate(sheet);
+        if (weekStartDate == null) {
+            return null;
+        }
+        return new IsoWeek(weekStartDate.get(ISO.weekBasedYear()), weekStartDate.get(ISO.weekOfWeekBasedYear()));
     }
 
     private Integer findHeaderRowIndex(Sheet sheet) {
@@ -294,6 +331,19 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
             return matcher.group(1);
         }
         return member.trim();
+    }
+
+    private String extractEmployeeName(String member) {
+        String normalized = normalizeText(member);
+        var matcher = EMPLOYEE_ID_PATTERN.matcher(normalized);
+        if (matcher.find()) {
+            String name = normalized.substring(0, matcher.start()).trim();
+            if (name.endsWith(",")) {
+                name = name.substring(0, name.length() - 1).trim();
+            }
+            return name;
+        }
+        return normalized;
     }
 
     private String getText(Cell cell) {

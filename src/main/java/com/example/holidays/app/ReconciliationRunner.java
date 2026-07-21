@@ -1,7 +1,9 @@
 package com.example.holidays.app;
 
 import com.example.holidays.config.ReconciliationProperties;
+import com.example.holidays.domain.EmployeeInfo;
 import com.example.holidays.domain.HolidayWeekRecord;
+import com.example.holidays.domain.IsoWeek;
 import com.example.holidays.domain.ReconciliationStatus;
 import com.example.holidays.ingest.forecast.ForecastHolidayExtractor;
 import com.example.holidays.ingest.forecast.ForecastWorkbookLocator;
@@ -73,16 +75,29 @@ public class ReconciliationRunner implements ApplicationRunner {
                 })
                 .orElse(List.of());
 
-        var forecastEmployeeOrder = forecastWorkbook
+        List<EmployeeInfo> forecastEmployees = forecastWorkbook
                 .map(path -> {
                     try {
-                        return forecastHolidayExtractor.extractEmployeeOrder(path);
+                        return forecastHolidayExtractor.extractEmployeeInfos(path);
                     } catch (Exception ex) {
-                        log.error("Failed to read Forecast employee order from {}", path, ex);
-                        return List.<String>of();
+                        log.error("Failed to read Forecast employee infos from {}", path, ex);
+                        return List.<EmployeeInfo>of();
                     }
                 })
                 .orElse(List.of());
+
+        List<IsoWeek> forecastWeeks = forecastWorkbook
+                .map(path -> {
+                    try {
+                        return forecastHolidayExtractor.extractWeekOrder(path);
+                    } catch (Exception ex) {
+                        log.error("Failed to read Forecast week order from {}", path, ex);
+                        return List.<IsoWeek>of();
+                    }
+                })
+                .orElse(List.of());
+
+        List<EmployeeInfo> hrcsEmployees = hrcsHolidayExtractor.extractEmployeeInfos(hrcsFiles);
 
         System.out.println(asciiHolidayWeekTableFormatter.format("HRCS weekly holiday days", hrcsRecords));
         System.out.println();
@@ -91,7 +106,14 @@ public class ReconciliationRunner implements ApplicationRunner {
         var results = reconciliationService.reconcile(hrcsRecords, forecastRecords);
 
         Path reportPath = sourceDir.resolve(properties.reportFileName());
-        reconciliationXlsxReportWriter.write(reportPath, forecastEmployeeOrder, forecastRecords, hrcsRecords);
+        Path writtenReportPath = reconciliationXlsxReportWriter.write(
+                reportPath,
+                forecastEmployees,
+                forecastWeeks,
+                forecastRecords,
+                hrcsEmployees,
+                hrcsRecords
+        );
 
         long matches = results.stream().filter(r -> r.status() == ReconciliationStatus.MATCH).count();
         log.info("Reconciliation run complete. HRCS files: {}, Forecast found: {}, Results: {}, Matches: {}, Report: {}",
@@ -99,7 +121,7 @@ public class ReconciliationRunner implements ApplicationRunner {
                 forecastWorkbook.isPresent(),
                 results.size(),
                 matches,
-                reportPath);
+                writtenReportPath);
     }
 }
 
