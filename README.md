@@ -14,6 +14,7 @@ This is an initial project skeleton with:
 - HRCS parser implementation for `AAB 08.00` weekday counting by ISO week
 - Forecast parser implementation for weekly `P*-W*` sheets filtered to supervisor `Vicher`
 - console ASCII table preview with one row per employee and one column per ISO week
+- XLSX reconciliation report with two columns per week (Forecast, HRCS)
 - reconciliation service with status classification
 - Spring Boot runner wired for future source parser integration
 
@@ -35,6 +36,7 @@ Configuration is stored in `src/main/resources/application.yml`:
 
 - `holidays.source-dir`
 - `holidays.forecast-file-name`
+- `holidays.report-file-name`
 - `holidays.forecast-only-visible-sheets`
 - `holidays.forecast-supervisor-name`
 - `holidays.runner.enabled`

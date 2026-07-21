@@ -60,6 +60,16 @@ After reading source files, the application prints a simple ASCII preview to the
 - cell value = holiday days in that week
 - separate tables for `HRCS` and `Forecast`
 
+## XLSX Report Output
+
+The application writes an XLSX reconciliation report with these rules:
+
+- one row per employee
+- employee order follows Forecast file order exactly
+- employees from Forecast with no holiday stay in the report with zero values
+- employees that exist only in HRCS are appended at the end
+- for each ISO week, two columns are written: `Forecast` first, `HRCS` second
+
 ## Reconciliation Outcome
 
 For each employee/week key, classify as:
@@ -91,6 +101,7 @@ Runtime settings are configured in `src/main/resources/application.yml`.
 
 - `holidays.source-dir` (default: `C:/GDC/OBH/dovolene`)
 - `holidays.forecast-file-name` (default: `Utilization Planning Tool FY26.xlsx`)
+- `holidays.report-file-name` (default: `holiday_reconciliation_report.xlsx`)
 - `holidays.forecast-only-visible-sheets` (default: `false`)
 - `holidays.forecast-supervisor-name` (default: `Vicher`)
 

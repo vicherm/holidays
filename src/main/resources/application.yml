@@ -3,7 +3,8 @@ holidays:
     enabled: true
   source-dir: C:/GDC/OBH/dovolene
   forecast-file-name: Utilization Planning Tool FY26.xlsx
-  forecast-only-visible-sheets: true
+  report-file-name: holiday_reconciliation_report.xlsx
+  forecast-only-visible-sheets: false
   forecast-supervisor-name: Vicher
 
 spring:

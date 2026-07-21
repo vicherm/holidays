@@ -13,9 +13,11 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.WeekFields;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -60,11 +62,8 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
         try (var inputStream = Files.newInputStream(forecastWorkbook);
              Workbook workbook = WorkbookFactory.create(inputStream)) {
             for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
-                if (forecastOnlyVisibleSheets && (workbook.isSheetHidden(i) || workbook.isSheetVeryHidden(i))) {
-                    continue;
-                }
                 Sheet sheet = workbook.getSheetAt(i);
-                if (!WEEK_SHEET_PATTERN.matcher(sheet.getSheetName()).matches()) {
+                if (!shouldProcessSheet(workbook, i, sheet)) {
                     continue;
                 }
                 parseWeekSheet(sheet, totals);
@@ -82,6 +81,35 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
                         .thenComparingInt(e -> e.getKey().isoWeek()))
                 .map(entry -> new HolidayWeekRecord(entry.getKey(), entry.getValue().stripTrailingZeros(), FORECAST_SOURCE_NAME))
                 .toList();
+    }
+
+    @Override
+    public List<String> extractEmployeeOrder(Path forecastWorkbook) throws IOException {
+        Set<String> employeeOrder = new LinkedHashSet<>();
+
+        try (var inputStream = Files.newInputStream(forecastWorkbook);
+             Workbook workbook = WorkbookFactory.create(inputStream)) {
+            for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+                Sheet sheet = workbook.getSheetAt(i);
+                if (!shouldProcessSheet(workbook, i, sheet)) {
+                    continue;
+                }
+                parseWeekSheetEmployeeOrder(sheet, employeeOrder);
+            }
+        } catch (IOException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IOException("Failed to parse Forecast workbook: " + forecastWorkbook, ex);
+        }
+
+        return List.copyOf(employeeOrder);
+    }
+
+    private boolean shouldProcessSheet(Workbook workbook, int sheetIndex, Sheet sheet) {
+        if (forecastOnlyVisibleSheets && (workbook.isSheetHidden(sheetIndex) || workbook.isSheetVeryHidden(sheetIndex))) {
+            return false;
+        }
+        return WEEK_SHEET_PATTERN.matcher(sheet.getSheetName()).matches();
     }
 
     private void parseWeekSheet(Sheet sheet, Map<HolidayWeekKey, BigDecimal> totals) {
@@ -139,6 +167,43 @@ public class ForecastPoiHolidayExtractor implements ForecastHolidayExtractor {
                     weekStartDate.get(ISO.weekOfWeekBasedYear())
             );
             totals.merge(key, holidayDays, BigDecimal::add);
+        }
+    }
+
+    private void parseWeekSheetEmployeeOrder(Sheet sheet, Set<String> employeeOrder) {
+        Integer headerRowIndex = findHeaderRowIndex(sheet);
+        if (headerRowIndex == null) {
+            return;
+        }
+
+        Row headerRow = sheet.getRow(headerRowIndex);
+        if (headerRow == null) {
+            return;
+        }
+
+        Integer memberColumn = findColumnIndex(headerRow, "Member");
+        Integer supervisorColumn = findColumnIndex(headerRow, "Member's Supervisor");
+        if (memberColumn == null || supervisorColumn == null) {
+            return;
+        }
+
+        for (int rowIndex = headerRowIndex + 1; rowIndex <= sheet.getLastRowNum(); rowIndex++) {
+            Row row = sheet.getRow(rowIndex);
+            if (row == null) {
+                continue;
+            }
+
+            String member = getText(row.getCell(memberColumn));
+            if (member.isBlank() || isSummaryRow(member)) {
+                continue;
+            }
+
+            String supervisor = getText(row.getCell(supervisorColumn));
+            if (!matchesConfiguredSupervisor(supervisor)) {
+                continue;
+            }
+
+            employeeOrder.add(extractEmployeeId(member));
         }
     }
 

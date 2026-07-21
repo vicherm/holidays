@@ -8,5 +8,7 @@ import java.util.List;
 public interface ForecastHolidayExtractor {
 
     List<HolidayWeekRecord> extract(Path forecastWorkbook) throws IOException;
+
+    List<String> extractEmployeeOrder(Path forecastWorkbook) throws IOException;
 }
 

@@ -18,5 +18,10 @@ public class StubForecastHolidayExtractor implements ForecastHolidayExtractor {
         log.info("Forecast extractor stub invoked for workbook {}", forecastWorkbook);
         return List.of();
     }
+
+    @Override
+    public List<String> extractEmployeeOrder(Path forecastWorkbook) throws IOException {
+        return List.of();
+    }
 }
 
