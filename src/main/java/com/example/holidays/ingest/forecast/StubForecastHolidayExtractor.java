@@ -1,0 +1,23 @@
+package com.example.holidays.ingest.forecast;
+
+import com.example.holidays.domain.HolidayWeekRecord;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+@Component
+public class StubForecastHolidayExtractor implements ForecastHolidayExtractor {
+
+    private static final Logger log = LoggerFactory.getLogger(StubForecastHolidayExtractor.class);
+
+    @Override
+    public List<HolidayWeekRecord> extract(Path forecastWorkbook) throws IOException {
+        // Parser implementation is intentionally deferred until workbook layout is confirmed.
+        log.info("Forecast extractor stub invoked for workbook {}", forecastWorkbook);
+        return List.of();
+    }
+}
+
