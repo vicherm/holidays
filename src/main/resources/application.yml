@@ -1,4 +1,6 @@
 holidays:
+  runner:
+    enabled: ${HOLIDAYS_RUNNER_ENABLED:true}
   source-dir: ${HOLIDAYS_SOURCE_DIR:C:/GDC/OBH/dovolene}
   forecast-file-name: ${HOLIDAYS_FORECAST_FILE_NAME:Forecast.xls}
 

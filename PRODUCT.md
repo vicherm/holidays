@@ -8,13 +8,20 @@ Build a Java Spring Boot application that reconciles the number of holiday days 
 
 ### 1) HRCS (primary source)
 
-- Input: local Excel `.xls` files in `C:\GDC\OBH\dovolene`
-- Naming pattern: `ps_YYYY_MM.xls` (example: `ps_2026_07.xls`)
+- Input: local HTML files in `C:\GDC\OBH\dovolene`
+- Naming pattern: `ps_YYYY_MM.html` (example: `ps_2026_07.html`)
+- Format: each HTML file contains a single table with one header row and employee rows
 - Holiday marker: approved holiday is cell value `AAB 08.00`
 - Counting rules:
   - count only Monday-Friday
   - ignore Saturday and Sunday
   - aggregate by ISO week
+- Implemented parser behavior (v1):
+  - reads the first table in each `ps_YYYY_MM.html` file
+  - resolves date columns from day values in header cells (for example `Wed. 01`)
+  - derives full dates from `YYYY_MM` in file name and header day number
+  - reads employee id from the `Employee ID` column
+  - normalizes whitespace so `AAB` + newline + `08.00` is treated as `AAB 08.00`
 
 ### 2) Forecast (comparison source)
 
@@ -34,6 +41,15 @@ Value:
 
 - holiday days taken in the week
 
+## Runtime Console Output
+
+After reading source files, the application prints a simple ASCII preview to the console:
+
+- one row per employee
+- one column per ISO week found in the loaded data
+- cell value = holiday days in that week
+- separate tables for `HRCS` and `Forecast`
+
 ## Reconciliation Outcome
 
 For each employee/week key, classify as:
@@ -48,7 +64,8 @@ For each employee/week key, classify as:
 - Runtime: Java 17+
 - Framework: Spring Boot
 - Build: Maven
-- Excel library: Apache POI
+- HTML parser: Jsoup
+- Excel library: Apache POI (retained for Forecast parsing)
 
 Core components:
 
@@ -65,8 +82,14 @@ Core components:
 
 ## Scope for next implementation step
 
-1. Implement HRCS worksheet parser and date/employee mapping.
-2. Implement Forecast worksheet parser for its concrete layout.
-3. Generate reconciliation output report (CSV/JSON).
-4. Add tests with sample workbooks, including ISO week edge cases.
+1. Implement Forecast worksheet parser for its concrete layout.
+2. Generate reconciliation output report (CSV/JSON).
+3. Add end-to-end run that writes a report file and run metadata.
+4. Expand tests with real HRCS/Forecast fixture workbooks and edge cases around year-boundary ISO weeks.
+
+## Current assumptions to validate with production files
+
+1. HRCS HTML files contain one table with day columns and an `Employee ID` column.
+2. HRCS approved holiday marker is represented as `AAB 08.00` (with optional internal newlines/spaces in HTML text).
+3. Forecast workbook file name and tabular layout are still pending confirmation.
 

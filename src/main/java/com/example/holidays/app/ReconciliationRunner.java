@@ -7,16 +7,19 @@ import com.example.holidays.ingest.forecast.ForecastHolidayExtractor;
 import com.example.holidays.ingest.forecast.ForecastWorkbookLocator;
 import com.example.holidays.ingest.hrcs.HrcsHolidayExtractor;
 import com.example.holidays.ingest.hrcs.HrcsWorkbookScanner;
+import com.example.holidays.report.AsciiHolidayWeekTableFormatter;
 import com.example.holidays.reconcile.ReconciliationService;
 import java.nio.file.Path;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(name = "holidays.runner.enabled", havingValue = "true", matchIfMissing = true)
 public class ReconciliationRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ReconciliationRunner.class);
@@ -26,6 +29,7 @@ public class ReconciliationRunner implements ApplicationRunner {
     private final HrcsHolidayExtractor hrcsHolidayExtractor;
     private final ForecastWorkbookLocator forecastWorkbookLocator;
     private final ForecastHolidayExtractor forecastHolidayExtractor;
+    private final AsciiHolidayWeekTableFormatter asciiHolidayWeekTableFormatter;
     private final ReconciliationService reconciliationService;
 
     public ReconciliationRunner(
@@ -34,6 +38,7 @@ public class ReconciliationRunner implements ApplicationRunner {
             HrcsHolidayExtractor hrcsHolidayExtractor,
             ForecastWorkbookLocator forecastWorkbookLocator,
             ForecastHolidayExtractor forecastHolidayExtractor,
+            AsciiHolidayWeekTableFormatter asciiHolidayWeekTableFormatter,
             ReconciliationService reconciliationService
     ) {
         this.properties = properties;
@@ -41,6 +46,7 @@ public class ReconciliationRunner implements ApplicationRunner {
         this.hrcsHolidayExtractor = hrcsHolidayExtractor;
         this.forecastWorkbookLocator = forecastWorkbookLocator;
         this.forecastHolidayExtractor = forecastHolidayExtractor;
+        this.asciiHolidayWeekTableFormatter = asciiHolidayWeekTableFormatter;
         this.reconciliationService = reconciliationService;
     }
 
@@ -62,6 +68,10 @@ public class ReconciliationRunner implements ApplicationRunner {
                     }
                 })
                 .orElse(List.of());
+
+        System.out.println(asciiHolidayWeekTableFormatter.format("HRCS weekly holiday days", hrcsRecords));
+        System.out.println();
+        System.out.println(asciiHolidayWeekTableFormatter.format("Forecast weekly holiday days", forecastRecords));
 
         var results = reconciliationService.reconcile(hrcsRecords, forecastRecords);
 

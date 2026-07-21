@@ -17,7 +17,7 @@ public class ForecastWorkbookLocator {
         try (var paths = Files.list(sourceDirectory)) {
             return paths
                     .filter(Files::isRegularFile)
-                    .filter(path -> !path.getFileName().toString().matches("ps_\\d{4}_\\d{2}\\.xls"))
+                    .filter(path -> !path.getFileName().toString().matches("ps_\\d{4}_\\d{2}\\.html"))
                     .filter(path -> path.getFileName().toString().toLowerCase().endsWith(".xls")
                             || path.getFileName().toString().toLowerCase().endsWith(".xlsx"))
                     .findFirst();

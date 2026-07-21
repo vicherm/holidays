@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class HrcsWorkbookScanner {
 
-    private static final Pattern HRCS_FILE_PATTERN = Pattern.compile("ps_\\d{4}_\\d{2}\\.xls");
+    private static final Pattern HRCS_FILE_PATTERN = Pattern.compile("ps_\\d{4}_\\d{2}\\.html", Pattern.CASE_INSENSITIVE);
 
     public List<Path> listHrcsFiles(Path sourceDirectory) throws IOException {
         if (!Files.isDirectory(sourceDirectory)) {
